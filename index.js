@@ -9,7 +9,7 @@ module.exports = function (app) {
     var statusMessage
 
     plugin.id = PLUGIN_ID
-    plugin.name = "WITMOTION HWT901B serial IMU"
+    plugin.name = "WITMOTION HWT901B Serial IMU"
     plugin.description = "SignalK node server plugin reading roll, pitch and magnetic heading from WITMOTION's HWT910B sensor"
 
     plugin.schema = {
