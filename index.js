@@ -1,6 +1,12 @@
 const PLUGIN_ID = 'signalk-hwt901b-imu';
-const SerialPort = require('serialport')
-const { DelimiterParser } = require('@serialport/parser-delimiter')
+
+// Kompatibel mit alten (<10, default export) und neuen (>=10, named export)
+// Versionen von 'serialport' und '@serialport/parser-delimiter'
+const SerialPortModule = require('serialport')
+const SerialPort = SerialPortModule.SerialPort || SerialPortModule
+
+const DelimiterParserModule = require('@serialport/parser-delimiter')
+const DelimiterParser = DelimiterParserModule.DelimiterParser || DelimiterParserModule
 
 const freqs = ["0.2Hz", "0.5Hz", "1Hz", "2Hz", "5Hz", "10Hz", "20Hz", "50Hz"]
 
@@ -91,11 +97,15 @@ module.exports = function (app) {
         app.debug('plugin.connect')
         console.log(`connecting to ${device.usbDevice}:${index}`)
         try {
-            let serial = new SerialPort(device.usbDevice, { baudRate: 9600 })
+            // alte API (<10): new SerialPort(path, options)
+            // neue API (>=10): new SerialPort({ path, ...options })
+            let serial = SerialPortModule.SerialPort
+                ? new SerialPort({ path: device.usbDevice, baudRate: 9600 })
+                : new SerialPort(device.usbDevice, { baudRate: 9600 })
             plugin.serialPorts[index] = serial
 
             serial.on('open', function () {
-                const parser = serial.pipe(new DelimiterParser({ delimiter: '\x55\x53' }))
+                const parser = serial.pipe(new DelimiterParser({ delimiter: [0x55, 0x53] }))
                 plugin.reconnectDelay = 1000
                 parser.on('data', data => { parseData(device.zOffset, data, index) })
                 setPluginStatus(`connected to ${device.usbDevice}:${index}`)
@@ -178,17 +188,27 @@ module.exports = function (app) {
         }
 
         function sendCommand(array) {
-            plugin.serialPorts[index].write(cmdUnlock)      // unlock WIT configuration
+            const port = plugin.serialPorts[index]
+            if (!port || !port.writable) {
+                app.debug(`skip command, port ${index} not ready`)
+                return
+            }
+            port.write(cmdUnlock)      // unlock WIT configuration
             setTimeout(() => {
-                plugin.serialPorts[index].write(array)      // write command after 200ms
+                port.write(array)      // write command after 200ms
                 app.debug('command sent:', array)
             }, 200)
         }
 
         function saveConfig(comment) {
-            plugin.serialPorts[index].write(cmdUnlock)      // unlock WIT configuration
+            const port = plugin.serialPorts[index]
+            if (!port || !port.writable) {
+                app.debug(`skip save (${comment}), port ${index} not ready`)
+                return
+            }
+            port.write(cmdUnlock)      // unlock WIT configuration
             setTimeout(() => {                              // save WIT configuration after 200ms
-                plugin.serialPorts[index].write(new Uint8Array([0xFF, 0xAA, 0x00, 0x00, 0x00]));
+                port.write(new Uint8Array([0xFF, 0xAA, 0x00, 0x00, 0x00]));
                 app.debug('WIT config saved:', comment)
             }, 200)
         }
