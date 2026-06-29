@@ -11,7 +11,8 @@
   "author": "M. Satzinger <w.geronius@web.de>",
   "license": "Apache-2.0",
   "dependencies": {
-    "serialport": "^9.2.0"
+    "serialport": "^12.0.0",
+    "@serialport/parser-delimiter": "^12.0.0"
   },
   "repository": {
     "type": "git",
